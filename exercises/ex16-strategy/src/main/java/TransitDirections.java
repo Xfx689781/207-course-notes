@@ -7,8 +7,8 @@
 public class TransitDirections implements DirectionGenerator {
 
   @Override
-  public String getDirections(String destination) {
-    // TODO: return "Take transit to " followed by the destination.
-    return "";
-  }
+    public String getDirections(String destination) {
+      return "Take transit to " + destination;
+    }
 }
+
