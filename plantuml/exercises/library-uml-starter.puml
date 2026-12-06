@@ -3,22 +3,9 @@ skinparam dpi 150
 skinparam classAttributeIconSize 0
 hide empty members
 
-' Your task (Chapter 8, Question 1): draw the UML class diagram for the library
-' specification — items, books, DVDs, reference-only items, members, librarians,
-' and holds.
-'
-' Define each type as a box, then connect them with the right arrows. One box
-' (Item) is filled in as an example — decide on the rest yourself. There is more
-' than one defensible answer.
-'
-' PlantUML cheat-sheet:
-'   interface Name { + method() : Type }
-'   abstract class Name { # field : Type }
-'   class Name { - field : Type }
-'   Parent    <|-- Child    ' generalization: Child extends Parent
-'   Interface <|.. Class    ' realization:    Class implements Interface
-' (Putting the parent/interface on the LEFT of the arrow keeps it on top, which
-'  is the convention used in these notes.)
+' Chapter 8, Question 1: UML class diagram for the library specification.
+' The written noun-verb analysis and the Question 2 walk-through are in the
+' comment block at the bottom of this file.
 
 abstract class Item {
   - title : String
@@ -27,19 +14,118 @@ abstract class Item {
   + getCatalogueNumber() : String
 }
 
-' TODO: add boxes for Book and DVD. What differs between them — a whole class,
-'       or just the value of a loan-period field?
+interface Borrowable {
+  + borrow(member : Member) : void
+  + returnItem() : void
+  + isOnLoan() : boolean
+  + placeHold(member : Member) : Hold
+}
 
-' TODO: reference-only items cannot be borrowed at all. Decide how to say that
-'       in the diagram: a subclass, or an interface (e.g. "Borrowable") that
-'       only some items realize?
+abstract class BorrowableItem {
+  - loanPeriodDays : int
+  - borrower : Member
+  - holds : List<Hold>
+}
 
-' TODO: add Member and Librarian. What do they have in common? Add the common
-'       supertype if you think one is warranted.
+class Book
+class DVD
+class ReferenceItem
 
-' TODO: add whatever represents a hold, and connect it to the classes that need
-'       to know about it.
+abstract class Person {
+  - name : String
+}
 
-' TODO: add the arrows between all of your types.
+class Member {
+  - memberNumber : String
+  - lateFee : double
+  + logIn(memberNumber : String) : boolean
+  + placeHold(item : Borrowable) : Hold
+  + setLateFee(amount : double) : void
+}
+
+class Librarian {
+  + addItem(catalogue : Library, item : Item) : void
+  + waiveLateFee(member : Member) : void
+}
+
+class Library {
+  - catalogue : List<Item>
+  + addItem(item : Item) : void
+  + findItem(catalogueNumber : String) : Item
+}
+
+class Hold {
+  - member : Member
+  - item : BorrowableItem
+  - placedOn : LocalDate
+}
+
+Item <|-- BorrowableItem
+Item <|-- ReferenceItem
+Borrowable <|.. BorrowableItem
+BorrowableItem <|-- Book
+BorrowableItem <|-- DVD
+Person <|-- Member
+Person <|-- Librarian
+Library "1" o-- "*" Item
+BorrowableItem "1" o-- "*" Hold
+Hold --> "1" Member
+
+/'
+==============================================================================
+Question 1: noun-verb analysis
+==============================================================================
+
+Candidate classes (nouns kept):
+  Library, Item, Book, DVD, reference-only item (ReferenceItem), Member,
+  Librarian, Hold.
+
+Nouns rejected and why:
+  - title, catalogue number, member number: attributes of Item / Member.
+  - three weeks, one week (loan period): an attribute value (loanPeriodDays).
+  - late fee: an attribute of Member.
+  - catalogue: a synonym for the Library's collection of items.
+
+Responsibilities (verb phrases) and where they live:
+  - borrow an item             -> Borrowable (only borrowable items)
+  - log in with member number  -> Member
+  - place a hold               -> Member starts it; the BorrowableItem keeps it
+  - add new items to catalogue -> Librarian, using Library.addItem
+  - waive a member's late fee  -> Librarian, using Member.setLateFee
+
+Inheritance versus interfaces:
+  - Book and DVD differ only in their loan period. A loanPeriodDays field
+    would be enough; they are kept as subclasses here because the
+    specification names them as different kinds of item.
+  - Reference-only items cannot be borrowed, so only BorrowableItem realizes
+    the Borrowable interface. A ReferenceItem has no borrow() method at all,
+    so the mistake is impossible rather than an error at run time.
+  - Member and Librarian are both people the library knows about, so they
+    share an abstract Person supertype holding the name. The specification
+    does not say how librarians log in, so logIn stays on Member only
+    (an assumption).
+
+==============================================================================
+Question 2: walk-through "A member places a hold on an item that is on loan"
+==============================================================================
+
+  1. The member asks to place a hold: Member.placeHold(item).
+     Collaborates with: Borrowable.
+  2. The item checks that it is currently on loan: isOnLoan(), using its
+     borrower field. Collaborates with: none.
+  3. The item creates Hold(member, item, today) and adds it to its holds list.
+     Collaborates with: Hold.
+  4. The Hold is returned to the member as confirmation.
+  5. When the item is returned, it must tell the first member in its holds
+     list that it is available. No class could do this at first, so
+     returnItem() was added to Borrowable and the diagram was updated.
+
+Which class should know whether an item is currently on loan?
+  - The item itself (this design, through its borrower field): checking is
+    simple and fast, but it keeps no loan history.
+  - A separate Loan class managed by Library: it keeps the loan history and
+    makes due dates and late fees easy to compute, but every check has to
+    search the Library's loans.
+'/
 
 @enduml
